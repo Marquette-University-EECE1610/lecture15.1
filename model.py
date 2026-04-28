@@ -17,6 +17,7 @@ SHIP_MAX_SPEED = 360.0
 BULLET_SPEED = 520.0
 BULLET_RADIUS = 2
 FIRE_COOLDOWN_MS = 180
+MAX_BULLETS = 6
 
 
 def wrap_value(value: float, minimum: float, maximum: float) -> float:
@@ -112,11 +113,14 @@ class BulletModel:
     vx: float
     vy: float
 
-    def update(self, dt_seconds: float, width: float, height: float) -> None:
-        """Advance bullet position and wrap around screen edges."""
+    def is_off_screen(self, width: float, height: float) -> bool:
+        """Return True when the bullet has left the play area."""
+        return self.x < 0 or self.x > width or self.y < 0 or self.y > height
+
+    def update(self, dt_seconds: float) -> None:
+        """Advance bullet position."""
         self.x += self.vx * dt_seconds
         self.y += self.vy * dt_seconds
-        self.x, self.y = wrap_position(self.x, self.y, width, height)
 
 
 @dataclass
@@ -132,8 +136,10 @@ class GameStateModel:
         return (now_ms - self.last_fire_time_ms) >= self.fire_cooldown_ms
 
     def spawn_bullet(self, ship: ShipModel, now_ms: int, bullet_speed: float = BULLET_SPEED) -> bool:
-        """Spawn a bullet from the ship's nose if cooldown permits."""
+        """Spawn a bullet from the ship's nose if cooldown and bullet cap permit."""
         if not self.can_fire(now_ms):
+            return False
+        if len(self.bullets) >= MAX_BULLETS:
             return False
 
         nose_x, nose_y = ship_nose_position(ship, ship_size=16.0)
@@ -146,6 +152,7 @@ class GameStateModel:
         return True
 
     def update_bullets(self, dt_seconds: float, width: float, height: float) -> None:
-        """Update every active bullet in-place."""
+        """Advance bullets and remove any that have left the screen."""
         for bullet in self.bullets:
-            bullet.update(dt_seconds, width, height)
+            bullet.update(dt_seconds)
+        self.bullets = [b for b in self.bullets if not b.is_off_screen(width, height)]

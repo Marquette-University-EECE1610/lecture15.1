@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from model import (
+    MAX_BULLETS,
     GameStateModel,
     ShipModel,
     angle_to_unit_vector,
@@ -87,6 +88,13 @@ class TestShipAndBullets(unittest.TestCase):
         self.assertTrue(created_later)
         self.assertEqual(len(state.bullets), 2)
 
+    def test_spawn_bullet_respects_cap(self) -> None:
+        state = GameStateModel(fire_cooldown_ms=0)
+        ship = ShipModel(x=100.0, y=100.0, angle_degrees=0.0)
+        for i in range(MAX_BULLETS + 2):
+            state.spawn_bullet(ship, now_ms=i, bullet_speed=100.0)
+        self.assertEqual(len(state.bullets), MAX_BULLETS)
+
     def test_update_bullets_updates_positions(self) -> None:
         state = GameStateModel()
         ship = ShipModel(x=10.0, y=10.0, angle_degrees=0.0)
@@ -96,6 +104,20 @@ class TestShipAndBullets(unittest.TestCase):
         state.update_bullets(dt_seconds=1.0, width=1280.0, height=720.0)
 
         self.assertNotEqual(state.bullets[0].x, start_x)
+
+    def test_update_bullets_removes_off_screen(self) -> None:
+        from model import BulletModel
+        state = GameStateModel()
+        # Bullet starting just off the right edge, moving further right
+        state.bullets.append(BulletModel(x=1300.0, y=360.0, vx=100.0, vy=0.0))
+        state.update_bullets(dt_seconds=0.1, width=1280.0, height=720.0)
+        self.assertEqual(len(state.bullets), 0)
+
+    def test_bullet_is_off_screen(self) -> None:
+        from model import BulletModel
+        self.assertTrue(BulletModel(x=-1.0, y=100.0, vx=0.0, vy=0.0).is_off_screen(1280.0, 720.0))
+        self.assertTrue(BulletModel(x=100.0, y=800.0, vx=0.0, vy=0.0).is_off_screen(1280.0, 720.0))
+        self.assertFalse(BulletModel(x=100.0, y=100.0, vx=0.0, vy=0.0).is_off_screen(1280.0, 720.0))
 
 
 if __name__ == "__main__":
